@@ -329,12 +329,12 @@ services:
 
         monitor_certs() {
           while true; do
-            if [ -f "$CERT_FILE" ]; then
-              CURRENT_MTIME=$(stat -c %Y "$CERT_FILE" 2>/dev/null || echo 0)
-              if [ "$CURRENT_MTIME" -gt "$LAST_MTIME" ]; then
+            if [ -f "$$CERT_FILE" ]; then
+              CURRENT_MTIME=$(stat -c %Y "$$CERT_FILE" 2>/dev/null || echo 0)
+              if [ "$$CURRENT_MTIME" -gt "$$LAST_MTIME" ]; then
                 echo "Certificate updated, reloading HAProxy..."
-                kill -HUP "$HAPROXY_PID"
-                LAST_MTIME="$CURRENT_MTIME"
+                kill -USR2 "$$HAPROXY_PID"
+                LAST_MTIME="$$CURRENT_MTIME"
               fi
             fi
             sleep 60
@@ -349,19 +349,19 @@ services:
         monitor_certs &
         MONITOR_PID=$!
 
-        trap 'echo "Stopping HAProxy and certificate monitor..."; kill "$HAPROXY_PID" 2>/dev/null || true; kill "$MONITOR_PID" 2>/dev/null || true; wait "$HAPROXY_PID" 2>/dev/null || true; exit 0' INT TERM
+        trap 'echo "Stopping HAProxy and certificate monitor..."; kill "$$HAPROXY_PID" 2>/dev/null || true; kill "$$MONITOR_PID" 2>/dev/null || true; wait "$$HAPROXY_PID" 2>/dev/null || true; exit 0' INT TERM
 
         while true; do
-          if ! kill -0 "$MONITOR_PID" 2>/dev/null; then
+          if ! kill -0 "$$MONITOR_PID" 2>/dev/null; then
             echo "Certificate monitor exited unexpectedly, stopping HAProxy"
-            kill "$HAPROXY_PID" 2>/dev/null || true
-            wait "$HAPROXY_PID" 2>/dev/null || true
+            kill "$$HAPROXY_PID" 2>/dev/null || true
+            wait "$$HAPROXY_PID" 2>/dev/null || true
             exit 1
           fi
 
-          if ! kill -0 "$HAPROXY_PID" 2>/dev/null; then
+          if ! kill -0 "$$HAPROXY_PID" 2>/dev/null; then
             echo "HAProxy process exited"
-            wait "$HAPROXY_PID" 2>/dev/null || true
+            wait "$$HAPROXY_PID" 2>/dev/null || true
             exit 1
           fi
 
