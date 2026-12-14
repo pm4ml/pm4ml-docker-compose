@@ -47,21 +47,27 @@ It is designed for **DFSPs (Digital Financial Service Providers)** who need a si
    Create a copy of the `.env.example` file and rename it to `.env`. Update the environment variables in the `.env` file as needed.
 
 ### 5. SSL Certificate Setup (Required)
-    
-    Before starting the services, generate SSL certificates for HAProxy
 
-    Note: For generating certificates, ensure that port 80 is open and accessible from the internet.
-    It can be disabled after certificate generation.
-    
-    Stop HAProxy Container if running
-    ```bash
-    docker compose stop haproxy
-    ```
-    Run Certificate Generation
-    ```bash
-    docker compose -f docker-compose-certbot.yaml up
-    ```
-    This will obtain certificates for your domain and make it available for HAProxy
+Generate the portal certificate before starting PM4ML. Make sure `portal.<PM4ML_DOMAIN>` resolves publicly and TCP port 80 on the VM is reachable from the internet. If HAProxy is running, stop it with `docker compose stop haproxy` to free port 80.
+
+Run Certbot first, then combine the issued certificate and key into the PEM file HAProxy uses:
+
+```bash
+docker compose -p pm4ml-certbot -f docker-compose-certbot.yaml run --rm --service-ports certbot &&
+docker compose -p pm4ml-certbot -f docker-compose-certbot.yaml run --rm --no-deps cert-combiner &&
+test -s docker/certbot/certs/portal.pem && echo "Portal certificate ready"
+```
+
+The separate `pm4ml-certbot` project keeps these jobs off the PM4ML network. Running both services with `up` can start the combiner before Certbot finishes, leaving an empty `portal.pem`.
+
+If Certbot already issued the certificate and `portal.pem` is missing or empty, run only the combiner and check the output file:
+
+```bash
+docker compose -p pm4ml-certbot -f docker-compose-certbot.yaml run --rm --no-deps cert-combiner &&
+test -s docker/certbot/certs/portal.pem && echo "Portal certificate ready"
+```
+
+Once the PEM is in place, it can be reused on subsequent PM4ML starts.
 
 ### 6. Start Vault
 
